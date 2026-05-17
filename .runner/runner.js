@@ -19,8 +19,6 @@ function writeResult(status) {
 function runTests() {
   console.log("[Runner] running tests...");
 
-  writeResult("RUNNING");
-
   const testProcess = spawn("npm", ["run", "test"], {
     shell: true,
   });
@@ -48,6 +46,7 @@ function runTests() {
 
     writeResult(status);
 
+    // opcional: salvar output completo
     fs.writeFileSync("src/assets/test-output.txt", fullOutput);
   });
 }
