@@ -1,0 +1,93 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
+import { FootballCompetitionsComponent } from './football-competitions.component';
+
+describe('FootballCompetitionsComponent', () => {
+  let component: FootballCompetitionsComponent;
+  let fixture: ComponentFixture<FootballCompetitionsComponent>;
+  let httpMock: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [HttpClientTestingModule], // Obrigatório para interceptar chamadas HTTP
+      declarations: [FootballCompetitionsComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(FootballCompetitionsComponent);
+    component = fixture.componentInstance;
+    httpMock = TestBed.inject(HttpTestingController);
+    
+    // Dispara o ngOnInit (onde a pagina 1 deve ser chamada)
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    // Garante que não existem requisições pendentes após cada teste
+    httpMock.verify();
+  });
+
+  // Função auxiliar para mockar a API
+  const flushApiRequest = (page: string, data: any[]) => {
+    const req = httpMock.expectOne(`https://jsonmock.hackerrank.com/api/football_competitions?page=${page}`);
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      page: Number(page),
+      per_page: 10,
+      total: 35,
+      total_pages: 4, // Exigirá 4 botões na tela
+      data: data
+    });
+  };
+
+  it('Deve renderizar a tela inicial buscando a página 1 e criando botões e itens da lista', async () => {
+    // Ao rodar detectChanges no beforeEach, o componente já deve ter disparado um GET para page=1
+    flushApiRequest('1', [
+      { name: "UEFA Champions League", country: "", year: 2011, winner: "Chelsea", runnerup: "Bayern Munich" },
+      { name: "English Premier League", country: "England", year: 2011, winner: "Manchester City", runnerup: "Manchester United" }
+    ]);
+
+    // Espera os dados chegarem e renderizarem
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // Valida botões
+    const pageNumberButtons = fixture.debugElement.query(By.css('[data-test-id="page-number-buttons"]')).nativeElement;
+    expect(pageNumberButtons.children.length).toEqual(4);
+    expect(pageNumberButtons.children[0].textContent.trim()).toEqual('1');
+    expect(pageNumberButtons.children[3].textContent.trim()).toEqual('4');
+
+    // Valida Lista
+    const competitions = fixture.debugElement.query(By.css('[data-test-id="football-competitions"]')).nativeElement;
+    expect(competitions.children.length).toEqual(2);
+    expect(competitions.children[0].textContent.trim()).toEqual('Competition UEFA Champions League won by Chelsea in year 2011');
+    expect(competitions.children[1].textContent.trim()).toEqual('Competition English Premier League won by Manchester City in year 2011');
+  });
+
+  it('Deve atualizar a lista corretamente quando o botão da página 2 for clicado', async () => {
+    // Limpa a requisição da página 1 inicial
+    flushApiRequest('1', []);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const pageNumberButtons = fixture.debugElement.query(By.css('[data-test-id="page-number-buttons"]')).nativeElement;
+    
+    // Simula o clique no segundo botão (página 2)
+    pageNumberButtons.children[1].click();
+
+    // A requisição para a página 2 deve ser disparada
+    flushApiRequest('2', [
+      { name: "La Liga", country: "Spain", year: 2011, winner: "Real Madrid", runnerup: "FC Barcelona" },
+      { name: "League 1", country: "France", year: 2012, winner: "Paris Saint-Germain", runnerup: "Olympique Marseille" }
+    ]);
+
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // Valida se a lista foi atualizada com os novos dados
+    const competitions = fixture.debugElement.query(By.css('[data-test-id="football-competitions"]')).nativeElement;
+    expect(competitions.children.length).toEqual(2);
+    expect(competitions.children[0].textContent.trim()).toEqual('Competition La Liga won by Real Madrid in year 2011');
+    expect(competitions.children[1].textContent.trim()).toEqual('Competition League 1 won by Paris Saint-Germain in year 2012');
+  });
+});
